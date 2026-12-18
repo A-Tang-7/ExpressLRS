@@ -33,6 +33,7 @@ public:
     CRSF(Stream &dev) : _dev(&dev) {}
     #endif
 
+    /** @brief  CRSF 的硬件串口，由设备初始化及主循环收发处理使用。 */
     static HardwareSerial Port;
     static Stream *PortSecondary; // A second UART used to mirror telemetry out on the TX, not read from
 
@@ -68,7 +69,8 @@ public:
 
     static volatile crsfPayloadLinkstatistics_s LinkStatistics; // Link Statisitics Stored as Struct
 
-    static void Begin(); //setup timers etc
+    /** @brief  初始化 CRSF，TX 按目标的串口接线配置收发。 */
+    static void Begin();
     static void End(); //stop timers etc
 
     static void GetDeviceInformation(uint8_t *frame, uint8_t fieldCount);
@@ -154,6 +156,7 @@ private:
     static void duplex_set_RX();
     static void duplex_set_TX();
     static bool ProcessPacket();
+    /** @brief  将待发的 CRSF 数据按当前周期的发送额度写入遥控器串口。 */
     static void handleUARTout();
     static bool UARTwdt();
 #endif

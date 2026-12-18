@@ -30,7 +30,8 @@ public:
 	static void decFreqOffset();
 	static void phaseShift(int32_t newPhaseShift);
 
-	static void inline nullCallback(void);
+	/** @brief  由 Timer0 中断调用的默认空回调，常驻 IRAM。 */
+	static void nullCallback(void);
 	static void (*callbackTick)();
 	static void (*callbackTock)();
 };

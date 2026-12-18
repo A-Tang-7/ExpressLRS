@@ -1,7 +1,11 @@
 #ifdef PLATFORM_ESP8266
 #include "ESP8266_hwTimer.h"
 
-void inline hwTimer::nullCallback(void) {}
+/**
+ * @brief  定时器在该半周期没有工作时使用的空回调。
+ * @note   Timer0 中断可能在 Flash 缓存关闭时执行，因此空回调也置于 IRAM。
+ */
+void ICACHE_RAM_ATTR hwTimer::nullCallback(void) {}
 
 void (*hwTimer::callbackTick)() = &nullCallback;
 void (*hwTimer::callbackTock)() = &nullCallback;

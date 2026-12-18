@@ -14,7 +14,12 @@ portMUX_TYPE FIFOmux = portMUX_INITIALIZER_UNLOCKED;
 
 RTC_DATA_ATTR int rtcModelId = 0;
 #elif defined(PLATFORM_ESP8266)
+  #if defined(TARGET_UNIFIED_ESP8285_TX)
+/** @brief  由 CRSF 独占的 UART0，负责与遥控器双向通信。 */
+HardwareSerial CRSF::Port(0);
+  #else
 HardwareSerial CRSF::Port = Serial;
+  #endif
 #elif CRSF_TX_MODULE_STM32
 HardwareSerial CRSF::Port(GPIO_PIN_RCSIGNAL_RX, GPIO_PIN_RCSIGNAL_TX);
 #if defined(STM32F3) || defined(STM32F3xx)
@@ -108,6 +113,10 @@ uint8_t CRSF::MspDataLength = 0;
 crsf_channels_s CRSF::PackedRCdataOut;
 #endif
 
+/**
+ * @brief  按目标的串口接线初始化 CRSF；TX 从候选波特率的第一档开始接收。
+ * @note   由设备启动流程调用，先于主循环中的 CRSF 收发处理。
+ */
 void CRSF::Begin()
 {
     DBGLN("About to start CRSF task...");
@@ -130,11 +139,15 @@ void CRSF::Begin()
         RecvModelUpdate();
     }
 #elif defined(PLATFORM_ESP8266)
+  #if defined(TARGET_UNIFIED_ESP8285_TX)
+    // UART0 使用 GPIO3 接收、GPIO1 发送，8N1、全双工，收发均为非反相。
+    CRSF::Port.begin(TxToHandsetBauds[UARTcurrentBaudIdx]);
+  #else
+    // 旧版 ESP8266 TX 路径沿用 UART0 的波特率切换和反相设置。
     CRSF::Port.flush();
     CRSF::Port.updateBaudRate(TxToHandsetBauds[UARTcurrentBaudIdx]);
-    // Invert RX/TX
     USC0(UART0) |= BIT(UCRXI) | BIT(UCTXI);
-    // No log message because this is our only UART
+  #endif
 
 #elif defined(PLATFORM_STM32)
     DBGLN("Start STM32 R9M TX CRSF UART");
@@ -658,6 +671,10 @@ void ICACHE_RAM_ATTR CRSF::handleUARTin()
     }
 }
 
+/**
+ * @brief  在本轮发送额度内将待发的 CRSF 帧写入遥控器串口。
+ * @note   从设备主循环处理完有效入站帧后调用，长帧可以跨多个发送周期。
+ */
 void ICACHE_RAM_ATTR CRSF::handleUARTout()
 {
     // both static to split up larger packages
@@ -713,11 +730,13 @@ void ICACHE_RAM_ATTR CRSF::handleUARTout()
             if (SerialOutFIFO.size() == 0)
                 break;
         }
+        // ESP8285 全双工线路可同时收到下一帧，保留接收缓冲供后续解析。
+#if !defined(TARGET_UNIFIED_ESP8285_TX)
+        // 完成发送后切回接收，并清除串口方向切换期间读到的字节。
         CRSF::Port.flush();
         duplex_set_RX();
-
-        // make sure there is no garbage on the UART left over
         flush_port_input();
+#endif
     }
 }
 
